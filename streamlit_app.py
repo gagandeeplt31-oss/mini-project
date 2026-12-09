@@ -1,3 +1,4 @@
+import os
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -10,6 +11,11 @@ from fertilizer_calc import calculate_soil_amendments
 from report_generator import generate_farm_report_pdf
 from weather_fetcher import detect_ip_location, geocode_district, fetch_live_weather
 from roi_calculator import calculate_farm_economics
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CROP_CSV = os.path.join(BASE_DIR, 'crop_recommendation.csv')
+MARKET_CSV = os.path.join(BASE_DIR, 'market_prices.csv')
+PERF_CSV = os.path.join(BASE_DIR, 'model_performance.csv')
 
 # ==========================================
 # 1. PAGE CONFIGURATION
@@ -198,7 +204,7 @@ OFFLINE_REGIONAL_PRESETS = {
 def load_and_train():
     """Trains the Random Forest model once on the 42-crop dataset and caches it."""
     try:
-        df = pd.read_csv('crop_recommendation.csv')
+        df = pd.read_csv(CROP_CSV)
         X = df.drop('label', axis=1)
         y = df['label']
 
@@ -242,23 +248,16 @@ def get_smart_recommendation(user_data, model, scaler, market_df, threshold=0.30
 
     if viable_candidates:
         for crop, prob in viable_candidates:
-            try:
-                price, badge, _ = get_crop_price(crop, allow_live=allow_live)
-                if price > highest_price:
-                    highest_price = price
-                    best_crop = crop
-                    best_badge = badge
-            except Exception:
-                pass
+            price, badge, _ = get_crop_price(crop, fallback_csv=MARKET_CSV, allow_live=allow_live)
+            if price > highest_price:
+                highest_price = price
+                best_crop = crop
+                best_badge = badge
 
     # Fallback: Pick the most biologically suitable regardless of profit if none are viable
     if not best_crop:
         best_crop = top_candidates[0][0]
-        try:
-            highest_price, best_badge, _ = get_crop_price(best_crop, allow_live=allow_live)
-        except Exception:
-            highest_price = 0.0
-            best_badge = BADGE_HISTORICAL
+        highest_price, best_badge, _ = get_crop_price(best_crop, fallback_csv=MARKET_CSV, allow_live=allow_live)
 
     return best_crop, highest_price, best_badge, top_candidates
 
@@ -313,8 +312,8 @@ def build_recommendation_bundle(
     winning_idx = 0
 
     for idx, (crop, prob) in enumerate(top_candidates):
-        c_price, c_badge, _ = get_crop_price(crop, allow_live=allow_live)
-        t_plan = calculate_soil_amendments(soil_input_dict, crop)
+        c_price, c_badge, _ = get_crop_price(crop, fallback_csv=MARKET_CSV, allow_live=allow_live)
+        t_plan = calculate_soil_amendments(soil_input_dict, crop, dataset_path=CROP_CSV)
         econ = calculate_farm_economics(
             crop_name=crop,
             market_price=c_price,
@@ -654,7 +653,7 @@ def main():
     # Load Assets
     model, scaler, feature_names = load_and_train()
     try:
-        market_df = pd.read_csv('market_prices.csv')
+        market_df = pd.read_csv(MARKET_CSV)
     except Exception:
         st.error("market_prices.csv missing!")
         return
@@ -687,7 +686,7 @@ def main():
     tab1, tab2, tab3 = st.tabs(['🌾 Crop Recommender', '📊 Developer Analytics', '🧪 Testing'])
 
     with tab1:
-        df_defaults = pd.read_csv('crop_recommendation.csv')
+        df_defaults = pd.read_csv(CROP_CSV)
 
         # --- SESSION STATE INITIALIZATION FOR INPUTS & LOCATION ---
         if 'auto_location' not in st.session_state:
@@ -976,7 +975,7 @@ def main():
         st.caption("Empirical statistical benchmark evaluating algorithms trained in ml_engine.py across 42 crop classes (4,200 agronomic samples)")
 
         try:
-            perf_df = pd.read_csv('model_performance.csv', index_col=0)
+            perf_df = pd.read_csv(PERF_CSV, index_col=0)
             perf_df.index.name = "Model"
 
             rf_acc = float(perf_df.loc['Random Forest', 'Accuracy']) if 'Random Forest' in perf_df.index else 0.9905

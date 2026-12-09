@@ -7,12 +7,23 @@ crop is not actively listed today, it seamlessly falls back to reading the
 historical static prices in market_prices.csv.
 """
 
+import os
 import re
 import time
 import requests
 from bs4 import BeautifulSoup
 import pandas as pd
 from concurrent.futures import ThreadPoolExecutor
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def _resolve_csv_path(csv_path):
+    """Resolves CSV path reliably across local and Streamlit Cloud environments."""
+    if os.path.isabs(csv_path) or os.path.exists(csv_path):
+        return csv_path
+    candidate = os.path.join(BASE_DIR, csv_path)
+    return candidate if os.path.exists(candidate) else csv_path
 
 # Badge Constants
 BADGE_LIVE = "🟢 Live Mandi Rate"
@@ -142,9 +153,11 @@ def fetch_live_crop_price(crop_name, timeout=3.5):
                         parsed = clean_price_string(tds[1].get_text(strip=True))
                         if parsed and parsed > 0:
                             return parsed
-                    parsed = clean_price_string(tr_text)
-                    if parsed and parsed > 0:
-                        return parsed
+                    else:
+                        stripped = re.sub(r'1\s*kg\s*price\s*:?', '', tr_text, flags=re.IGNORECASE)
+                        parsed = clean_price_string(stripped)
+                        if parsed and parsed > 0:
+                            return parsed
             
             # Pattern 2: Check mandi spot list items ("... is ₹X/Kg")
             for tr in soup.find_all('tr'):
@@ -186,7 +199,8 @@ def get_fallback_price(crop_name, fallback_csv="market_prices.csv"):
     Reads the historical price for crop_name from market_prices.csv.
     """
     try:
-        df = pd.read_csv(fallback_csv)
+        resolved_csv = _resolve_csv_path(fallback_csv)
+        df = pd.read_csv(resolved_csv)
         df.columns = df.columns.str.strip()
         df.columns = ['Crop', 'Price'] + list(df.columns[2:])
         df['Crop'] = df['Crop'].astype(str).str.strip().str.lower()
@@ -244,14 +258,15 @@ def get_crop_price(crop_name, fallback_csv="market_prices.csv", force_refresh=Fa
     return result
 
 
-def get_all_market_prices(crops=None, fallback_csv="market_prices.csv", timeout=3.5):
+def get_all_market_prices(crops=None, fallback_csv="market_prices.csv", timeout=3.5, allow_live=True):
     """
     Fetches market prices for multiple crops in parallel using ThreadPoolExecutor.
     Returns a DataFrame with columns: ['Crop', 'Price', 'Badge', 'Is_Live']
     """
+    resolved_csv = _resolve_csv_path(fallback_csv)
     if crops is None:
         try:
-            df_csv = pd.read_csv(fallback_csv)
+            df_csv = pd.read_csv(resolved_csv)
             crops = df_csv.iloc[:, 0].dropna().astype(str).str.strip().tolist()
         except Exception:
             crops = list(CROP_SLUGS.keys())
@@ -259,7 +274,12 @@ def get_all_market_prices(crops=None, fallback_csv="market_prices.csv", timeout=
     results = []
     
     def _fetch_one(crop):
-        price, badge, is_live = get_crop_price(crop, fallback_csv=fallback_csv, timeout=timeout)
+        price, badge, is_live = get_crop_price(
+            crop,
+            fallback_csv=resolved_csv,
+            timeout=timeout,
+            allow_live=allow_live
+        )
         return {
             'Crop': crop.lower().strip(),
             'Price': price,
