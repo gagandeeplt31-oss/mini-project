@@ -372,14 +372,24 @@ def generate_farm_report_pdf(
                 Paragraph(f"Spot price: Rs. {farm_economics.get('market_price_per_kg', 0.0):.2f}/kg", body_style)
             ],
             [
-                Paragraph("Total Fertilizer Input Cost", body_style),
+                Paragraph("Fertilizer Amendment Cost", body_style),
                 Paragraph(f"Rs. {farm_economics.get('fertilizer_cost', 0.0):,.2f}", body_style),
-                Paragraph("Estimated Urea, DAP, MOP amendment cost", body_style)
+                Paragraph("Estimated Urea, DAP, MOP nutrient correction", body_style)
             ],
             [
-                Paragraph("Estimated Net Margin", body_style),
+                Paragraph("Seed &amp; Cultivation Input Cost", body_style),
+                Paragraph(f"Rs. {farm_economics.get('seed_input_cost', 0.0):,.2f}", body_style),
+                Paragraph(f"Baseline: Rs. {farm_economics.get('seed_cost_per_ha', 0.0):,.2f}/ha", body_style)
+            ],
+            [
+                Paragraph("Total Input Expenditure", body_style),
+                Paragraph(f"Rs. {farm_economics.get('total_input_cost', farm_economics.get('fertilizer_cost', 0.0) + farm_economics.get('seed_input_cost', 0.0)):,.2f}", body_style),
+                Paragraph("Fertilizer Cost + Seed &amp; Input Cost", body_style)
+            ],
+            [
+                Paragraph("Estimated Net Profit", body_style),
                 Paragraph(f"<b><font color='#2e7d32'>Rs. {farm_economics.get('net_profit', 0.0):,.2f}</font></b>", body_style),
-                Paragraph(f"Projected margin: {farm_economics.get('profit_margin_pct', 0.0):.1f}%", body_style)
+                Paragraph(f"Profit margin: {farm_economics.get('profit_margin_pct', 0.0):.1f}% | ROI: {farm_economics.get('roi_pct', 0.0):.1f}%", body_style)
             ]
         ]
         

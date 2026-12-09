@@ -41,7 +41,27 @@ CROP_SLUGS = {
     'coconut': ['coconut'],
     'cotton': ['cotton'],
     'jute': ['jute'],
-    'coffee': ['coffee']
+    'coffee': ['coffee'],
+    'wheat': ['wheat'],
+    'sugarcane': ['sugarcane'],
+    'groundnut': ['groundnut'],
+    'soybean': ['soyabean', 'soybean'],
+    'tomato': ['tomato'],
+    'onion': ['onion'],
+    'potato': ['potato'],
+    'ragi': ['ragi-finger-millet', 'ragi'],
+    'bajra': ['bajra-pearl-millet-cumbu', 'bajra'],
+    'jowar': ['jowar-sorghum', 'jowar'],
+    'mustard': ['mustard'],
+    'barley': ['barley-jau', 'barley'],
+    'turmeric': ['turmeric'],
+    'ginger': ['ginger-green', 'ginger-dry', 'ginger'],
+    'garlic': ['garlic'],
+    'chilli': ['green-chilli', 'dry-chillies', 'chilli'],
+    'cabbage': ['cabbage'],
+    'cauliflower': ['cauliflower'],
+    'tea': ['tea'],
+    'rubber': ['rubber']
 }
 
 # In-memory cache: {crop_lower: {'price': float, 'badge': str, 'is_live': bool, 'timestamp': float}}
@@ -69,7 +89,7 @@ def clean_price_string(val):
     raw_num = match.group(0).replace(',', '')
     try:
         price = float(raw_num)
-        if is_quintal and price > 500:
+        if is_quintal and price > 150:
             # 1 Quintal = 100 Kg; convert to per-kg rate
             price = price / 100.0
         elif price > 1000 and not is_quintal:
@@ -182,18 +202,22 @@ def get_fallback_price(crop_name, fallback_csv="market_prices.csv"):
     return 0.0
 
 
-def get_crop_price(crop_name, fallback_csv="market_prices.csv", force_refresh=False, timeout=3.5):
+def get_crop_price(crop_name, fallback_csv="market_prices.csv", force_refresh=False, timeout=3.5, allow_live=True):
     """
     Main entry point for single crop price retrieval:
-    Attempts to fetch live mandi price via web scraper.
+    Attempts to fetch live mandi price via web scraper when allow_live=True.
     Seamlessly falls back to market_prices.csv if scraping fails, times out,
-    or no valid price is listed today.
+    allow_live is False (offline mode), or no valid price is listed today.
     
     Returns:
         tuple: (price: float, badge: str, is_live: bool)
     """
     crop_clean = crop_name.lower().strip()
     now = time.time()
+
+    if not allow_live:
+        fallback = get_fallback_price(crop_clean, fallback_csv=fallback_csv)
+        return (round(fallback, 2), BADGE_HISTORICAL, False)
     
     # 1. Check in-memory cache
     if not force_refresh and crop_clean in _PRICE_CACHE:

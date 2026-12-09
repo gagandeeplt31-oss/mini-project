@@ -10,27 +10,76 @@ agricultural lime, or elemental sulfur).
 import pandas as pd
 import numpy as np
 
+# Explicit Agronomic Target Means & Ranges for all 42 crops (ICAR/dataset baselines)
+CROP_IDEAL_TARGETS = {
+    'apple':       {'N': 20.8,   'P': 134.22, 'K': 199.89, 'ph': 5.93, 'N_range': (0.0, 40.0),    'P_range': (120.0, 145.0), 'K_range': (195.0, 205.0), 'ph_range': (5.51, 6.5)},
+    'bajra':       {'N': 57.31,  'P': 30.55,  'K': 22.82,  'ph': 7.5,  'N_range': (45.0, 70.0),   'P_range': (20.0, 40.0),   'K_range': (15.0, 30.0),   'ph_range': (6.84, 8.17)},
+    'banana':      {'N': 100.23, 'P': 82.01,  'K': 50.05,  'ph': 5.98, 'N_range': (80.0, 120.0),  'P_range': (70.0, 95.0),   'K_range': (45.0, 55.0),   'ph_range': (5.51, 6.49)},
+    'barley':      {'N': 67.71,  'P': 37.98,  'K': 27.75,  'ph': 7.73, 'N_range': (55.0, 80.0),   'P_range': (30.0, 48.0),   'K_range': (20.0, 35.0),   'ph_range': (7.01, 8.49)},
+    'blackgram':   {'N': 40.02,  'P': 67.47,  'K': 19.24,  'ph': 7.13, 'N_range': (20.0, 60.0),   'P_range': (55.0, 80.0),   'K_range': (15.0, 25.0),   'ph_range': (6.5, 7.78)},
+    'cabbage':     {'N': 139.53, 'P': 75.68,  'K': 75.54,  'ph': 6.45, 'N_range': (125.0, 155.0), 'P_range': (65.0, 85.0),   'K_range': (65.0, 85.0),   'ph_range': (6.0, 6.99)},
+    'cauliflower': {'N': 101.06, 'P': 99.09,  'K': 102.37, 'ph': 6.73, 'N_range': (85.0, 115.0),  'P_range': (85.0, 110.0),  'K_range': (90.0, 115.0),  'ph_range': (6.2, 7.19)},
+    'chickpea':    {'N': 40.09,  'P': 67.79,  'K': 79.92,  'ph': 7.34, 'N_range': (20.0, 60.0),   'P_range': (55.0, 80.0),   'K_range': (75.0, 85.0),   'ph_range': (5.99, 8.87)},
+    'chilli':      {'N': 112.1,  'P': 65.92,  'K': 65.2,   'ph': 6.82, 'N_range': (95.0, 125.0),  'P_range': (55.0, 75.0),   'K_range': (55.0, 75.0),   'ph_range': (6.03, 7.48)},
+    'coconut':     {'N': 21.98,  'P': 16.93,  'K': 30.59,  'ph': 5.98, 'N_range': (0.0, 40.0),    'P_range': (5.0, 30.0),    'K_range': (25.0, 35.0),   'ph_range': (5.5, 6.47)},
+    'coffee':      {'N': 101.2,  'P': 28.74,  'K': 29.94,  'ph': 6.79, 'N_range': (80.0, 120.0),  'P_range': (15.0, 40.0),   'K_range': (25.0, 35.0),   'ph_range': (6.02, 7.49)},
+    'cotton':      {'N': 117.77, 'P': 46.24,  'K': 19.56,  'ph': 6.91, 'N_range': (100.0, 140.0), 'P_range': (35.0, 60.0),   'K_range': (15.0, 25.0),   'ph_range': (5.8, 7.99)},
+    'garlic':      {'N': 110.23, 'P': 73.54,  'K': 65.56,  'ph': 6.55, 'N_range': (95.0, 125.0),  'P_range': (60.0, 85.0),   'K_range': (55.0, 75.0),   'ph_range': (6.01, 7.17)},
+    'ginger':      {'N': 83.93,  'P': 55.26,  'K': 102.14, 'ph': 5.85, 'N_range': (70.0, 95.0),   'P_range': (45.0, 65.0),   'K_range': (85.0, 115.0),  'ph_range': (5.4, 6.38)},
+    'grapes':      {'N': 23.18,  'P': 132.53, 'K': 200.11, 'ph': 6.03, 'N_range': (0.0, 40.0),    'P_range': (120.0, 145.0), 'K_range': (195.0, 205.0), 'ph_range': (5.51, 6.5)},
+    'groundnut':   {'N': 29.94,  'P': 54.01,  'K': 36.83,  'ph': 6.46, 'N_range': (20.0, 40.0),   'P_range': (45.0, 65.0),   'K_range': (30.0, 45.0),   'ph_range': (6.0, 6.98)},
+    'jowar':       {'N': 77.47,  'P': 39.77,  'K': 37.83,  'ph': 7.28, 'N_range': (65.0, 95.0),   'P_range': (30.0, 50.0),   'K_range': (30.0, 45.0),   'ph_range': (6.51, 7.98)},
+    'jute':        {'N': 78.4,   'P': 46.86,  'K': 39.99,  'ph': 6.73, 'N_range': (60.0, 100.0),  'P_range': (35.0, 60.0),   'K_range': (35.0, 45.0),   'ph_range': (6.0, 7.49)},
+    'kidneybeans': {'N': 20.75,  'P': 67.54,  'K': 20.05,  'ph': 5.75, 'N_range': (0.0, 40.0),    'P_range': (55.0, 80.0),   'K_range': (15.0, 25.0),   'ph_range': (5.5, 6.0)},
+    'lentil':      {'N': 18.77,  'P': 68.36,  'K': 19.41,  'ph': 6.93, 'N_range': (0.0, 40.0),    'P_range': (55.0, 80.0),   'K_range': (15.0, 25.0),   'ph_range': (5.92, 7.84)},
+    'maize':       {'N': 77.76,  'P': 48.44,  'K': 19.79,  'ph': 6.25, 'N_range': (60.0, 100.0),  'P_range': (35.0, 60.0),   'K_range': (15.0, 25.0),   'ph_range': (5.51, 7.0)},
+    'mango':       {'N': 20.07,  'P': 27.18,  'K': 29.92,  'ph': 5.77, 'N_range': (0.0, 40.0),    'P_range': (15.0, 40.0),   'K_range': (25.0, 35.0),   'ph_range': (4.51, 6.97)},
+    'mothbeans':   {'N': 21.44,  'P': 48.01,  'K': 20.23,  'ph': 6.83, 'N_range': (0.0, 40.0),    'P_range': (35.0, 60.0),   'K_range': (15.0, 25.0),   'ph_range': (3.5, 9.94)},
+    'mungbean':    {'N': 20.99,  'P': 47.28,  'K': 19.87,  'ph': 6.72, 'N_range': (0.0, 40.0),    'P_range': (35.0, 60.0),   'K_range': (15.0, 25.0),   'ph_range': (6.22, 7.2)},
+    'muskmelon':   {'N': 100.32, 'P': 17.72,  'K': 50.08,  'ph': 6.36, 'N_range': (80.0, 120.0),  'P_range': (5.0, 30.0),    'K_range': (45.0, 55.0),   'ph_range': (6.0, 6.78)},
+    'mustard':     {'N': 80.0,   'P': 45.58,  'K': 31.97,  'ph': 7.04, 'N_range': (65.0, 95.0),   'P_range': (35.0, 55.0),   'K_range': (25.0, 40.0),   'ph_range': (6.4, 7.8)},
+    'onion':       {'N': 100.27, 'P': 56.07,  'K': 75.31,  'ph': 6.89, 'N_range': (85.0, 115.0),  'P_range': (45.0, 65.0),   'K_range': (65.0, 85.0),   'ph_range': (6.2, 7.49)},
+    'orange':      {'N': 19.58,  'P': 16.55,  'K': 10.01,  'ph': 7.02, 'N_range': (0.0, 40.0),    'P_range': (5.0, 30.0),    'K_range': (5.0, 15.0),    'ph_range': (6.01, 8.0)},
+    'papaya':      {'N': 49.88,  'P': 59.05,  'K': 50.04,  'ph': 6.74, 'N_range': (31.0, 70.0),   'P_range': (46.0, 70.0),   'K_range': (45.0, 55.0),   'ph_range': (6.5, 6.99)},
+    'pigeonpeas':  {'N': 20.73,  'P': 67.73,  'K': 20.29,  'ph': 5.79, 'N_range': (0.0, 40.0),    'P_range': (55.0, 80.0),   'K_range': (15.0, 25.0),   'ph_range': (4.55, 7.45)},
+    'pomegranate': {'N': 18.87,  'P': 18.75,  'K': 40.21,  'ph': 6.43, 'N_range': (0.0, 40.0),    'P_range': (5.0, 30.0),    'K_range': (35.0, 45.0),   'ph_range': (5.56, 7.2)},
+    'potato':      {'N': 122.12, 'P': 92.64,  'K': 131.58, 'ph': 5.78, 'N_range': (105.0, 140.0), 'P_range': (80.0, 105.0),  'K_range': (115.0, 145.0), 'ph_range': (5.22, 6.38)},
+    'ragi':        {'N': 52.99,  'P': 36.22,  'K': 32.12,  'ph': 5.78, 'N_range': (40.0, 65.0),   'P_range': (25.0, 45.0),   'K_range': (25.0, 40.0),   'ph_range': (5.0, 6.49)},
+    'rice':        {'N': 79.89,  'P': 47.58,  'K': 39.87,  'ph': 6.43, 'N_range': (60.0, 99.0),   'P_range': (35.0, 60.0),   'K_range': (35.0, 45.0),   'ph_range': (5.01, 7.87)},
+    'rubber':      {'N': 46.87,  'P': 35.45,  'K': 44.92,  'ph': 5.01, 'N_range': (35.0, 60.0),   'P_range': (25.0, 45.0),   'K_range': (35.0, 55.0),   'ph_range': (4.41, 5.6)},
+    'soybean':     {'N': 36.6,   'P': 72.58,  'K': 42.26,  'ph': 6.54, 'N_range': (25.0, 50.0),   'P_range': (60.0, 85.0),   'K_range': (35.0, 50.0),   'ph_range': (6.0, 7.2)},
+    'sugarcane':   {'N': 190.7,  'P': 78.75,  'K': 110.08, 'ph': 7.05, 'N_range': (160.0, 220.0), 'P_range': (65.0, 95.0),   'K_range': (90.0, 125.0),  'ph_range': (6.23, 7.78)},
+    'tea':         {'N': 122.88, 'P': 35.05,  'K': 55.32,  'ph': 4.84, 'N_range': (105.0, 140.0), 'P_range': (25.0, 45.0),   'K_range': (45.0, 65.0),   'ph_range': (4.23, 5.35)},
+    'tomato':      {'N': 111.56, 'P': 87.82,  'K': 96.12,  'ph': 6.52, 'N_range': (95.0, 130.0),  'P_range': (75.0, 100.0),  'K_range': (80.0, 110.0),  'ph_range': (6.04, 6.98)},
+    'turmeric':    {'N': 117.71, 'P': 59.55,  'K': 114.29, 'ph': 5.86, 'N_range': (100.0, 135.0), 'P_range': (50.0, 70.0),   'K_range': (100.0, 130.0), 'ph_range': (5.2, 6.48)},
+    'watermelon':  {'N': 99.42,  'P': 17.0,   'K': 50.22,  'ph': 6.5,  'N_range': (80.0, 120.0),  'P_range': (5.0, 30.0),    'K_range': (45.0, 55.0),   'ph_range': (6.0, 6.96)},
+    'wheat':       {'N': 117.88, 'P': 60.47,  'K': 42.66,  'ph': 7.15, 'N_range': (100.0, 135.0), 'P_range': (50.0, 70.0),   'K_range': (35.0, 50.0),   'ph_range': (6.52, 7.8)},
+}
+
 # Cache for crop baseline means: {crop_lower: {'N': float, 'P': float, 'K': float, 'ph': float}}
 _CROP_BASELINES = None
 
 
 def load_crop_baselines(dataset_path="crop_recommendation.csv"):
     """
-    Computes and caches mean N, P, K, and pH values for each crop in crop_recommendation.csv.
+    Computes and caches mean N, P, K, and pH values for each crop in crop_recommendation.csv,
+    merged with CROP_IDEAL_TARGETS.
     """
     global _CROP_BASELINES
     if _CROP_BASELINES is not None:
         return _CROP_BASELINES
-    
+
+    merged = {k: {'N': v['N'], 'P': v['P'], 'K': v['K'], 'ph': v['ph']} for k, v in CROP_IDEAL_TARGETS.items()}
     try:
         df = pd.read_csv(dataset_path)
         df['label'] = df['label'].astype(str).str.strip().str.lower()
         grouped = df.groupby('label')[['N', 'P', 'K', 'ph']].mean().round(2)
-        _CROP_BASELINES = grouped.to_dict(orient='index')
-        return _CROP_BASELINES
+        for crop, vals in grouped.to_dict(orient='index').items():
+            merged[crop] = vals
     except Exception as e:
         print(f"[Warning] Failed to load crop baselines from {dataset_path}: {e}")
-        return {}
+    _CROP_BASELINES = merged
+    return _CROP_BASELINES
 
 
 def get_crop_baseline(crop_name, dataset_path="crop_recommendation.csv"):
@@ -41,6 +90,9 @@ def get_crop_baseline(crop_name, dataset_path="crop_recommendation.csv"):
     crop_clean = str(crop_name).strip().lower()
     if crop_clean in baselines:
         return baselines[crop_clean]
+    if crop_clean in CROP_IDEAL_TARGETS:
+        t = CROP_IDEAL_TARGETS[crop_clean]
+        return {'N': t['N'], 'P': t['P'], 'K': t['K'], 'ph': t['ph']}
     
     # Fallback to general agronomic averages if crop not found
     return {'N': 50.0, 'P': 50.0, 'K': 50.0, 'ph': 6.5}
